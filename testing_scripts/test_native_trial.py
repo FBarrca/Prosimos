@@ -257,3 +257,25 @@ def test_control_flow_log_matches_full_trial(tmp_path, monkeypatch, model, param
         )
         logs.append(path.read_bytes())
     assert logs[0] == logs[1]
+
+
+def test_compact_log_observer_matches_exported_timestamps(tmp_path):
+    import csv
+    from datetime import datetime, timedelta
+
+    observed = []
+
+    def observe(epoch, offsets):
+        observed.extend(tuple(epoch + timedelta(microseconds=int(value)) for value in row) for row in offsets)
+
+    path = tmp_path / "events.csv"
+    run_simulation(
+        ASSETS / "timer_with_task.bpmn", ASSETS / "timer_with_task.json", 8,
+        log_out_path=path, starting_at=MONDAY, log_time_observer=observe,
+    )
+    with path.open() as stream:
+        written = [
+            tuple(datetime.fromisoformat(row[key]) for key in ("start_time", "end_time"))
+            for row in csv.DictReader(stream)
+        ]
+    assert written and written == observed

@@ -92,6 +92,8 @@ def write_events(env, capture, rows, times, nodes, staff):
     )
     offset = epoch.strftime("%z")
     fixed_zone = len(offset) == 5 and epoch.tzinfo.utcoffset(None) is not None and epoch.year >= 1000
+    if fixed_zone and env.log_time_observer is not None:
+        env.log_time_observer(epoch, times[:, 1:])
     if fixed_zone:
         suffix = offset[:3] + ":" + offset[3:]
         if env.log_stream is not None and extras is None:

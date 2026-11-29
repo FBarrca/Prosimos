@@ -28,6 +28,7 @@ class SimBPMEnv:
         self.sim_setup = sim_setup
         self.stat_fwriter = stat_fwriter
         self.log_stream = None
+        self.log_time_observer = None
         self.additional_columns = self.sim_setup.all_attributes.get_all_columns_generated()
         if self.sim_setup.batch_processing not in [None, {}]:
             self.additional_columns.append("batch_id")
@@ -95,7 +96,10 @@ def run_simulation(
     starting_at=None,
     is_event_added_to_log=False,
     fixed_arrival_times=None,
+    *,
+    log_time_observer=None,
 ):
+    """Optionally observe compact log timestamps as (epoch, start/end microsecond offsets)."""
     diffsim_info = SimDiffSetup(bpmn_path, json_path, is_event_added_to_log, total_cases)
 
     if not diffsim_info:
@@ -122,7 +126,10 @@ def run_simulation(
         stat_writer = csv.writer(stat_csv_file, **csv_writer_config) if stat_csv_file else None
         log_writer = csv.writer(log_csv_file, **csv_writer_config) if log_csv_file else None
 
-        result = run_cimba_simulation(diffsim_info, stat_writer, log_writer, fixed_arrival_times, log_stream=log_csv_file)
+        result = run_cimba_simulation(
+            diffsim_info, stat_writer, log_writer, fixed_arrival_times,
+            log_stream=log_csv_file, log_time_observer=log_time_observer,
+        )
     finally:
         if stat_csv_file:
             stat_csv_file.close()
@@ -144,9 +151,10 @@ def run_simulation(
     return result
 
 
-def run_cimba_simulation(diffsim_info, stat_fwriter, log_fwriter, fixed_starting_times=None, *, log_stream=None):
+def run_cimba_simulation(diffsim_info, stat_fwriter, log_fwriter, fixed_starting_times=None, *, log_stream=None, log_time_observer=None):
     bpm_env = SimBPMEnv(diffsim_info, stat_fwriter, log_fwriter)
     bpm_env.log_stream = log_stream
+    bpm_env.log_time_observer = log_time_observer
     execute_full_process(bpm_env, fixed_starting_times)
     if fixed_starting_times is None and log_fwriter is None and stat_fwriter is None:
         return bpm_env.log_info.compute_process_kpi(bpm_env), bpm_env.log_info

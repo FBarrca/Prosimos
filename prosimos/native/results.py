@@ -29,8 +29,9 @@ def file_report(env, fixed):
 
 def run(env, fixed):
     setup = env.sim_setup
-    model = build(setup, fixed)
-    model.compact = file_report(env, fixed)
+    compact = file_report(env, fixed)
+    model = build(setup, fixed, compact=compact)
+    model.compact = compact
     result = cb.Experiment(model, seed=random.getrandbits(63)).run(workers=1)
     if result.failed.any():
         raise RuntimeError(f"Cimba simulation failed: {result.failure_reasons[0, 0]}")

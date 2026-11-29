@@ -62,12 +62,22 @@ def calendar(spec):
     return result
 
 
-def build(setup, fixed=None):
+def build(setup, fixed=None, *, compact=False):
     graph = setup.bpmn_graph
     nodes = {key: i for i, key in enumerate(graph.element_info)}
     arcs = {key: i for i, key in enumerate(graph.flow_arcs)}
     resources = {key: i for i, key in enumerate(setup.resources_map)}
-    model = m.Simulation()
+    simple = (
+        compact
+        and fixed is None
+        and setup.model_type != "FUZZY"
+        and setup.multitask_info is None
+        and not setup.batch_processing
+        and not setup.all_attributes.get_all_columns_generated()
+        and not setup.prioritisation_rules.all_rules
+        and not any(gateway.candidates_list for gateway in setup.gateway_conditions.values())
+    )
+    model = m.ControlFlowSimulation() if simple else m.Simulation()
     kinds = {
         BPMN.TASK: m.TASK,
         BPMN.START_EVENT: m.START,

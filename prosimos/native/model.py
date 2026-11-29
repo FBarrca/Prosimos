@@ -1,5 +1,6 @@
 """Compiled Cimba model for Prosimos BPMN simulations."""
 
+import heapq
 import math
 from collections import namedtuple
 
@@ -153,11 +154,7 @@ class Simulation(cb.Model):
 
     @cb.process
     def simulate(self):
-        self.start_shift = 0.0
-        if self.arrivals.work(self.week_offset, 0.0) > self.week_offset:
-            shifted = self.arrivals.work(self.week_offset + self.gap.draw(), 0.0)
-            self.start_shift = shifted - self.week_offset
-            self.week_offset = shifted
+        align_arrivals(self)
         count = self.count
         strings = ["" for _ in range(0)]
         pos = 0
@@ -338,11 +335,7 @@ class Simulation(cb.Model):
                 )
 
         if self.compact:
-            self.paths.record(float(trial.seen.sum()))
-            for usage in trial.node_counts:
-                self.paths.record(float(usage))
-            for usage in trial.arc_counts:
-                self.paths.record(float(usage))
+            record_counts(self, trial)
         if self.use_fixed:
             capture_final_state(self, trial)
         if last_completion > cb.now():
@@ -351,6 +344,24 @@ class Simulation(cb.Model):
             self.strings_out.record(float(len(text)))
             for char in text:
                 self.strings_out.record(float(ord(char)))
+
+
+@njit
+def align_arrivals(model):
+    model.start_shift = 0.0
+    if model.arrivals.work(model.week_offset, 0.0) > model.week_offset:
+        shifted = model.arrivals.work(model.week_offset + model.gap.draw(), 0.0)
+        model.start_shift = shifted - model.week_offset
+        model.week_offset = shifted
+
+
+@njit
+def record_counts(model, trial):
+    model.paths.record(float(trial.seen.sum()))
+    for usage in trial.node_counts:
+        model.paths.record(float(usage))
+    for usage in trial.arc_counts:
+        model.paths.record(float(usage))
 
 
 @njit
@@ -450,11 +461,6 @@ def is_enabled(node, tokens):
 def select_flows(model, index, trial, case):
     node = model.nodes[index]
     count = len(node.outgoing)
-    if node.kind == RACE:
-        times = [model.nodes[model.target[node.outgoing[i]]].timer.draw() for i in range(count)]
-        shortest = min(times)
-        tied = [i for i in range(count) if times[i] == shortest]
-        return [node.outgoing[tied[int(cb.random.uniform() * len(tied))]]]
     if node.kind in (OR, XOR) and len(node.tests):
         values = snapshot(model, trial.attributes, case)
         strings = trial.strings
@@ -486,6 +492,18 @@ def select_flows(model, index, trial, case):
         model.routing_warnings.record(float(int(node.default_arc >= 0)))
         if node.default_arc >= 0:
             return [node.default_arc]
+    return unconditional_flows(model, index, trial, case)
+
+
+@njit
+def unconditional_flows(model, index, trial, case):
+    node = model.nodes[index]
+    count = len(node.outgoing)
+    if node.kind == RACE:
+        times = [model.nodes[model.target[node.outgoing[i]]].timer.draw() for i in range(count)]
+        shortest = min(times)
+        tied = [i for i in range(count) if times[i] == shortest]
+        return [node.outgoing[tied[int(cb.random.uniform() * len(tied))]]]
     if node.kind == OR:
         flows = [node.outgoing[i] for i in range(count) if cb.random.uniform() < node.weights[i]]
         if flows:
@@ -501,7 +519,26 @@ def select_flows(model, index, trial, case):
 
 
 @njit
-def advance(model, trial, case, first, completed, serial):
+def enqueue_task(model, trial, case, target, enabled, serial):
+    node = model.nodes[target]
+    if node.batch_kind and (trial.waiting[target] or cb.random.uniform() >= node.solo_probability):
+        trial.waiting[target].append((enabled, case))
+        trial.waiting[target].sort()
+        return release_batches(model, trial, target, serial, enabled, False)
+    priority = 0 if node.kind == TIMER else trial.priorities[case]
+    put(model, trial.agenda, priority, enabled, serial + 1, case, target)
+    return serial + 1
+
+
+@njit
+def enqueue_flow_task(model, trial, case, target, enabled, serial):
+    priority = int(model.nodes[target].kind != TIMER)
+    heapq.heappush(trial.agenda, (priority, enabled, serial + 1, case, target))
+    return serial + 1
+
+
+@njit
+def advance(model, trial, case, first, completed, serial, route=select_flows, enqueue=enqueue_task):
     tokens = trial.marks[case]
     trial.last[case, first] = max(trial.last[case, first], completed)
     ready = [(first, trial.last[case, first])]
@@ -524,7 +561,7 @@ def advance(model, trial, case, first, completed, serial):
             break
         count = len(node.outgoing)
         if count > 1:
-            flows = select_flows(model, index, trial, case)
+            flows = route(model, index, trial, case)
             count = len(flows)
             for i in range(count - 1, 0, -1):
                 j = int(cb.random.uniform() * (i + 1))
@@ -548,16 +585,70 @@ def advance(model, trial, case, first, completed, serial):
             successor = model.nodes[target]
             if is_enabled(successor, tokens):
                 if successor.kind in (TASK, TIMER):
-                    if successor.batch_kind and (
-                        trial.waiting[target] or cb.random.uniform() >= successor.solo_probability
-                    ):
-                        trial.waiting[target].append((t, case))
-                        trial.waiting[target].sort()
-                        serial = release_batches(model, trial, target, serial, t, False)
-                        continue
-                    serial += 1
-                    priority = 0 if successor.kind == TIMER else trial.priorities[case]
-                    put(model, trial.agenda, priority, t, serial, case, target)
+                    serial = enqueue(model, trial, case, target, t, serial)
                 else:
                     ready.append((target, t))
     return serial
+
+
+# The compact traversal only needs token counts, event times and usage counters.
+FlowTrial = namedtuple("FlowTrial", "agenda marks last visits node_counts arc_counts seen")
+
+
+class ControlFlowSimulation(Simulation):
+    """Compact crisp-calendar reports without data rules, batching or multitasking."""
+
+    @cb.process
+    def simulate(self):
+        align_arrivals(self)
+        count = self.count
+        agenda = [(0, 0.0, 0, 0, 0) for _ in range(0)]
+        trial = FlowTrial(
+            agenda,
+            np.zeros((count, len(self.target)), dtype=np.int64),
+            np.full((count, len(self.nodes)), -np.inf),
+            np.zeros((count, len(self.nodes)), dtype=np.int64),
+            np.zeros(len(self.nodes), dtype=np.int64),
+            np.zeros(len(self.target), dtype=np.int64),
+            np.zeros(count, dtype=np.bool_),
+        )
+        available = np.empty(len(self.shifts))
+        order = np.zeros(len(self.shifts), dtype=np.int64)
+        for r in range(len(available)):
+            available[r] = self.shifts[r].work(self.week_offset, 0.0) - self.week_offset
+        serial = 0
+        arrival = 0.0
+        for case in range(count):
+            self.case_starts.record(arrival)
+            serial = advance(self, trial, case, self.start, arrival, serial, unconditional_flows, enqueue_flow_task)
+            arrival = self.arrivals.work(self.week_offset + arrival + self.gap.draw(), 0.0) - self.week_offset
+
+        allocation = 0
+        last_completion = 0.0
+        while agenda:
+            priority, reached, sequence, case, index = heapq.heappop(agenda)
+            if reached > cb.now():
+                cb.hold(reached - cb.now())
+            node = self.nodes[index]
+            resource = -1
+            start = reached
+            if node.kind == TIMER:
+                duration = node.timer.draw()
+                end = start + duration
+            else:
+                best = select_resource(node, available, order, reached, False)
+                resource = node.roles[best]
+                calendar = self.shifts[resource]
+                start = calendar.work(self.week_offset + max(reached, available[resource]), 0.0) - self.week_offset
+                duration = node.services[best].draw()
+                end = calendar.work(self.week_offset + start, duration) - self.week_offset
+                available[resource] = max(available[resource], end)
+                allocation += 1
+                order[resource] = allocation
+            for value in (float(case), float(index), float(resource), reached, start, end, duration, -1.0, duration):
+                self.rows.record(value)
+            last_completion = max(last_completion, end)
+            serial = advance(self, trial, case, index, end, serial, unconditional_flows, enqueue_flow_task)
+        record_counts(self, trial)
+        if last_completion > cb.now():
+            cb.hold(last_completion - cb.now())

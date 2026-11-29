@@ -211,3 +211,49 @@ def test_standard_event_csv_matches_csv_writer():
         ]
         writer.writerow((case, activities[activity], *dates, resources[resource]))
     assert actual.getvalue() == expected.getvalue()
+
+
+@pytest.mark.parametrize(
+    "bpmn, scenario, fixed, compact, specialized",
+    [
+        ("LoanApp_sequential_9-5", "LoanApp_arrival_fix_10", None, True, True),
+        ("LoanApp_sequential_9-5", "LoanApp_arrival_fix_10", None, False, False),
+        ("LoanApp_sequential_9-5", "LoanApp_arrival_fix_10", [0], True, False),
+        ("1_task-batch", "1_task-batch", None, True, False),
+        ("gateway_conditions/gateway_condition_xor_model", "gateway_conditions/gateway_all_true_condition", None, True, False),
+    ],
+)
+def test_control_flow_specialization(bpmn, scenario, fixed, compact, specialized):
+    from prosimos.native.model import ControlFlowSimulation
+    from prosimos.native.scenario import build
+
+    setup = SimDiffSetup(ASSETS / (bpmn + ".bpmn"), ASSETS / (scenario + ".json"), False, 1)
+    assert isinstance(build(setup, fixed, compact=compact), ControlFlowSimulation) == specialized
+
+
+@pytest.mark.parametrize(
+    "model, parameters",
+    [
+        ("and_example/AND_join", "and_example/AND_join"),
+        ("timer_with_task", "timer_with_task"),
+        ("gateway_conditions/gateway_condition_or_model", "gateway_conditions/gateway_no_condition"),
+    ],
+)
+def test_control_flow_log_matches_full_trial(tmp_path, monkeypatch, model, parameters):
+    from prosimos.native import results
+
+    monkeypatch.setattr(results.random, "getrandbits", lambda bits: 43)
+    logs = []
+    for compact in (True, False):
+        monkeypatch.setattr(results, "file_report", lambda env, fixed: compact)
+        path = tmp_path / f"events-{compact}.csv"
+        run_simulation(
+            ASSETS / (model + ".bpmn"),
+            ASSETS / (parameters + ".json"),
+            32,
+            log_out_path=path,
+            starting_at=MONDAY,
+            is_event_added_to_log=True,
+        )
+        logs.append(path.read_bytes())
+    assert logs[0] == logs[1]

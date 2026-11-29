@@ -64,6 +64,8 @@ class LogInfo:
         self.started_at = pytz.UTC.localize(datetime.datetime.max)
         self.ended_at = pytz.UTC.localize(datetime.datetime.min)
         self.trace_list = list()
+        self.process_summary = None
+        self.summary_case_count = None
         self.task_exec_info = dict()
         self.sim_setup = sim_setup
 
@@ -173,9 +175,11 @@ class LogInfo:
                                    t_info.cost.avg, t_info.cost.total])
 
     def compute_full_simulation_statistics(self, stat_fwriter, model_type):
-        process_kpi = KPIMap()
-        for trace_info in self.trace_list:
-            self.compute_execution_times(trace_info, process_kpi, model_type)
+        process_kpi = self.process_summary
+        if process_kpi is None:
+            process_kpi = KPIMap()
+            for trace_info in self.trace_list:
+                self.compute_execution_times(trace_info, process_kpi, model_type)
 
         kpi_map = {"cycle_time": process_kpi.cycle_time,
                    "processing_time": process_kpi.processing_time,
@@ -192,7 +196,7 @@ class LogInfo:
                                    kpi_map[kpi_name].max,
                                    kpi_map[kpi_name].avg,
                                    kpi_map[kpi_name].total,
-                                   len(self.trace_list)])
+                                   len(self.trace_list) if self.summary_case_count is None else self.summary_case_count])
 
 
 def compute_resource_utilization(bpm_env):
@@ -272,6 +276,8 @@ def compute_fuzzy_availability(bpm_env):
     # Grouping the timeintervals each resource was working on the allocated tasks
     for trace in trace_list:
         for ev in trace.event_list:
+            if ev.type != BPMN.TASK:
+                continue
             if ev.resource_id not in r_working_intervals:
                 r_working_intervals[ev.resource_id] = []
             for interval in ev.worked_intervals:

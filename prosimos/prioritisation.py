@@ -11,6 +11,8 @@ class CasePrioritisation:
         total_num_cases,
         case_attributes: AllCaseAttributes,
         prioritisation_rules: AllPriorityRules,
+        *,
+        assigned=None,
     ):
         self.total_num_cases = total_num_cases
         self.case_attributes = case_attributes
@@ -18,7 +20,7 @@ class CasePrioritisation:
         (
             self.all_case_attributes,
             self.all_case_priorities,
-        ) = self.calculate_case_attr_and_priorities()
+        ) = self.calculate_case_attr_and_priorities() if assigned is None else assigned
 
     def get_priority_by_case_id(self, case_id):
         return self.all_case_priorities[case_id]

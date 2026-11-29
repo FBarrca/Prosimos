@@ -1,7 +1,7 @@
 import json
-from unittest import mock
+import cimba as cb
 import pandas as pd
-from prosimos.batch_processing import FiringSubRule
+from prosimos.native import scenario
 from testing_scripts.bimp_diff_sim_tests import run_diff_res_simulation
 from testing_scripts.test_batching import (
     JSON_FILENAME,
@@ -59,19 +59,19 @@ def test_distr_one_choice_correct(assets_path):
     _verify_start_time_num_tasks(grouped_by_start, expected_start_time_keys)
 
 
-@mock.patch('prosimos.batch_processing.BatchConfigPerTask.get_new_subrule_rule')
-def test_distr_multi_choice_correct(mock_choice, assets_path):
-    # ====== ARRANGE ======
-    # provide the sequence of the mocked random.choices 
-    # length should be total_sim_num + 1 
-    # because we generate the new rule every time we move tasks to the batch execution
-    # distibution of first total_sim_num (15 in this case) is 50%/50%
+def test_distr_multi_choice_correct(monkeypatch, assets_path):
+    # Bind the controlled draws to the same native input used in production.
+    configure = scenario.configure_batch
+
+    def fixed_sizes(node, spec):
+        configure(node, spec)
+        if spec is not None:
+            node.batch_size = cb.inputs.trace([2, 2, 2, 3, 3, 3, 2])
+
+    monkeypatch.setattr(scenario, "configure_batch", fixed_sizes)
     sim_logs = assets_path / SIM_LOGS_FILENAME
     start_string = "2022-06-21 13:22:30.035185+03:00"
     total_sim_num = 15
-
-    prob_seq = [2, 2, 2, 3, 3, 3, 2, 3, 2]
-    mock_choice.side_effect = [ FiringSubRule("size", "=", i) for i in prob_seq ]
     initial_size_distr = [
         {"key": "2", "value": 0.5},
         {"key": "3", "value": 0.5}

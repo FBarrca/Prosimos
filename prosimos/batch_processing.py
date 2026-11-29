@@ -1009,15 +1009,12 @@ class BatchConfigPerTask():
         self.type = type
         self.duration_distribution = duration_distribution
         self.sorted_duration_distribution = sorted(duration_distribution)
-        self.firing_rules = firing_rules
+        self._firing_rules = firing_rules
         self.possible_options = possible_options
         self.probabilities = probabilities
-        self.are_rules_discovered = len(self.firing_rules.rules) > 0
+        self.are_rules_discovered = len(firing_rules.rules) > 0
 
-        if not self.are_rules_discovered:
-            # define the initial rule based on size_distr
-            self.update_firing_rules_from_distr()
-        else:
+        if self.are_rules_discovered:
             # redefine the probabilities
             # to be used to get the probabiity of batch to be executed alone
             prob_for_one = self.probabilities[0]
@@ -1026,6 +1023,12 @@ class BatchConfigPerTask():
             self.possible_options = [1,2]
             self.probabilities = [prob_for_one, other_than_one_prob]
 
+
+    @property
+    def firing_rules(self):
+        if not self.are_rules_discovered and not self._firing_rules.rules:
+            self.update_firing_rules_from_distr()
+        return self._firing_rules
 
     def is_batch_exec_alone(self):
         """
@@ -1045,7 +1048,7 @@ class BatchConfigPerTask():
         if len(self.possible_options) == 0:
             return
 
-        self.firing_rules = OrFiringRule(or_firing_rule_arr=[
+        self._firing_rules = OrFiringRule(or_firing_rule_arr=[
             AndFiringRule(array_of_subrules=[
                 self.get_new_subrule_rule()
             ])

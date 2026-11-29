@@ -15,7 +15,8 @@ class AllAttributes:
         global_case_attribute_names = global_attribute_names.intersection(all_case_attribute_names)
         global_event_attribute_names = global_attribute_names.intersection(all_event_attribute_names)
 
-        self.global_attribute_initial_values = global_attributes.get_values_calculated()
+        self.global_definitions = global_attributes
+        self._initial_values = None
         self.global_attributes = self._extract_global_attributes(global_attributes, global_case_attribute_names, global_event_attribute_names)
 
         self.global_case_attributes, self.case_attributes = \
@@ -31,6 +32,12 @@ class AllAttributes:
         attributes_intersection = local_case_attribute_names.intersection(local_event_attribute_names)
         if attributes_intersection:
             raise ValueError(f"Case attributes cannot be changed by event attributes. Check {attributes_intersection} attributes")
+
+    @property
+    def global_attribute_initial_values(self):
+        if self._initial_values is None:
+            self._initial_values = self.global_definitions.get_values_calculated()
+        return self._initial_values
 
     def get_all_columns_generated(self):
         attributes_collections = [

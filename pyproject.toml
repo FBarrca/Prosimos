@@ -15,6 +15,7 @@ packages = [
 
 [tool.poetry.dependencies]
 python = ">=3.11,<3.13"
+cimba = "0.10.0"
 click = "^8.4.2"
 numpy = "^2.4.6"
 pandas = "^2.3.3"

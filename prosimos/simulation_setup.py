@@ -1,5 +1,6 @@
 import datetime
 import ntpath
+from calendar import day_name
 from datetime import timedelta
 from typing import Optional
 
@@ -104,16 +105,38 @@ class SimDiffSetup:
         return self.bpmn_graph.is_any_unexecuted_batch(last_task_enabled_time)
 
     def find_arrival_calendar(self):
-        # TODO: make sure this 0 as p_case does not break anything
-        enabled_tasks = self.update_process_state(0, self.bpmn_graph.starting_event, self.initial_state(), None)
-        starter_resources = set()
+        # Compile the union of possible first-task calendars without executing
+        # a case or sampling a gateway during scenario loading.
+        graph = self.bpmn_graph
+        todo = [graph.starting_event]
+        visited, calendars = set(), set()
+        while todo:
+            key = todo.pop()
+            if key in visited:
+                continue
+            visited.add(key)
+            node = graph.element_info[key]
+            if node.type == BPMN.TASK:
+                calendars.update(self.resources_map[r].calendar_id for r in self.task_resource[key])
+            else:
+                todo.extend(graph.flow_arcs[arc][1] for arc in node.outgoing_flows)
         arrival_calendar = RCalendar("arrival_calendar")
-        for task_id in enabled_tasks:
-            for r_id in self.task_resource[task_id]:
-                if r_id in starter_resources:
-                    continue
-                arrival_calendar.combine_calendar(self.calendars_map[self.resources_map[r_id].calendar_id])
-                starter_resources.add(r_id)
+        for key in calendars:
+            resource_calendar = self.calendars_map[key]
+            if isinstance(resource_calendar, RCalendar):
+                arrival_calendar.combine_calendar(resource_calendar)
+            else:
+                base = datetime.datetime(2000, 1, 1)
+                availability = resource_calendar.availability_calendar
+                workload = resource_calendar.workload_ratio
+                for day, probabilities in availability.probability_intervals.items():
+                    for index, probability in enumerate(probabilities):
+                        if probability or workload.probability_intervals[day][index]:
+                            begin = base + timedelta(minutes=index * availability.granule_size)
+                            end = begin + timedelta(minutes=availability.granule_size)
+                            end_time = end.time() if end.date() == base.date() else datetime.time.max
+                            name = day_name[day].upper()
+                            arrival_calendar.add_calendar_item(name, name, str(begin.time()), str(end_time))
         return arrival_calendar
 
     def ideal_task_duration(self, task_id, resource_id, num_tasks_in_batch):

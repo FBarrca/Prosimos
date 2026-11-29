@@ -9,9 +9,11 @@ Prosimos considers resource pools formed by a set of resources (process particip
 For example, each resource has individual calendars, costs, and a differentiated performance to execute the process activities. 
 Besides, pools can share resources, i.e., a resource may play different roles in the organization, thus performing several tasks.
 
+Prosimos compiles the parsed scenario into a [Cimba](https://github.com/FBarrca/cimba_python) model. Each simulation runs as a native Cimba trial, including arrivals, BPMN token routing, timers, resource calendars, multitasking, batch formation, case priorities, and attribute updates. Python reads the input files and turns the completed trial's records into traces, CSV logs, and statistics. The first run in a Python process includes JIT compilation time. Cimba supplies the trial’s random draws, so stochastic scenarios can produce different individual traces from earlier releases.
+
 ## Requirements
 
-- Python 3.9+
+- Python 3.11 or 3.12
 - Poetry 1.4.2
 - For dependencies, please, check `pyproject.toml`
 

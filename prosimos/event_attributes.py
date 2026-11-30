@@ -206,6 +206,8 @@ class EventAttribute:
 
     def get_next_markov_state(self, current_value):
         transitions = self.value["transitions"]
+        if current_value is None and None not in transitions and "" in transitions:
+            current_value = ""
         if current_value in transitions:
             current_transitions = transitions[current_value]
             options, probabilities = zip(*current_transitions.items())

@@ -279,3 +279,24 @@ def test_compact_log_observer_matches_exported_timestamps(tmp_path):
             for row in csv.DictReader(stream)
         ]
     assert written and written == observed
+
+
+def test_markov_empty_initial_state_populates_an_unset_attribute(tmp_path):
+    import csv
+
+    settings = json.loads((ASSETS / "1_task-batch.json").read_text())
+    settings["batch_processing"] = []
+    transitions = {"": {"ready": 1.0}, "ready": {"done": 1.0}}
+    attr = EventAttribute("FIRST_ACTIVITY", "stage", "discrete", transitions)
+    assert attr.get_next_value({}) == "ready"
+    assert attr.get_next_value({"stage": "ready"}) == "done"
+    assert attr.get_next_value({"stage": "other"}) == "other"
+    settings["event_attributes"] = [
+        {"event_id": "FIRST_ACTIVITY", "attributes": [{"name": "stage", "type": "discrete", "values": transitions}]}
+    ]
+    profile = tmp_path / "params.json"
+    profile.write_text(json.dumps(settings))
+    path = tmp_path / "log.csv"
+    run_simulation(ASSETS / "1_task-batch.bpmn", profile, 5, log_out_path=path, starting_at=MONDAY)
+    with path.open() as stream:
+        assert [row["stage"] for row in csv.DictReader(stream)] == ["ready"] * 5

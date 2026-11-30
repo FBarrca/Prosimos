@@ -37,6 +37,11 @@ def generator(c, attr, distributions, convert):
             c.emit(Op.LOAD, c.names[attr.name])
             c.literal(state)
             c.emit(Op.EQ)
+            if state == "" and None not in spec["transitions"]:
+                # PIX emits the empty-string state for the first observed value.
+                c.emit(Op.PRESENT, c.names[attr.name])
+                c.emit(Op.NOT)
+                c.emit(Op.OR)
             skip = c.emit(Op.JUMP_FALSE)
             choice(c, list(weights), list(weights.values()))
             done.append(c.emit(Op.JUMP))

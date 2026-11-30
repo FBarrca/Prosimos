@@ -1,0 +1,142 @@
+[
+  {
+    "kind": "capture",
+    "bulk": false,
+    "repeat": 0,
+    "total": 0.3226366210001288,
+    "native": 0.32203967299938085,
+    "cpu": 0.3215031690000001
+  },
+  {
+    "kind": "capture",
+    "bulk": false,
+    "repeat": 1,
+    "total": 0.20753425899965805,
+    "native": 0.20306501099912566,
+    "cpu": 0.19251755899999967
+  },
+  {
+    "kind": "capture",
+    "bulk": false,
+    "repeat": 2,
+    "total": 0.10258903300018574,
+    "native": 0.0977678070012189,
+    "cpu": 0.09535430000000034
+  },
+  {
+    "kind": "capture",
+    "bulk": false,
+    "repeat": 3,
+    "total": 0.18200747900118586,
+    "native": 0.17645722599991132,
+    "cpu": 0.17277188499999996
+  },
+  {
+    "kind": "capture",
+    "bulk": false,
+    "repeat": 4,
+    "total": 0.27857363000111945,
+    "native": 0.2739373010008421,
+    "cpu": 0.27074509599999974
+  },
+  {
+    "kind": "capture",
+    "bulk": true,
+    "repeat": 0,
+    "total": 0.08381803799966292,
+    "native": 0.07979762600007234,
+    "cpu": 0.07612994200000012
+  },
+  {
+    "kind": "capture",
+    "bulk": true,
+    "repeat": 1,
+    "total": 0.09094087400080753,
+    "native": 0.08628724999834958,
+    "cpu": 0.08437762699999984
+  },
+  {
+    "kind": "capture",
+    "bulk": true,
+    "repeat": 2,
+    "total": 0.12291819100028079,
+    "native": 0.11873871900024824,
+    "cpu": 0.11741282199999992
+  },
+  {
+    "kind": "capture",
+    "bulk": true,
+    "repeat": 3,
+    "total": 0.10010825500103238,
+    "native": 0.09605832799934433,
+    "cpu": 0.0944946919999996
+  },
+  {
+    "kind": "capture",
+    "bulk": true,
+    "repeat": 4,
+    "total": 0.08681860899923777,
+    "native": 0.08224736699958157,
+    "cpu": 0.07841137799999975
+  },
+  {
+    "kind": "calendar",
+    "duration": 3600.0,
+    "repeat": 0,
+    "native": 0.0017036200006259605
+  },
+  {
+    "kind": "calendar",
+    "duration": 3600.0,
+    "repeat": 1,
+    "native": 0.0016625989992462564
+  },
+  {
+    "kind": "calendar",
+    "duration": 3600.0,
+    "repeat": 2,
+    "native": 0.001659433999520843
+  },
+  {
+    "kind": "calendar",
+    "duration": 3600.0,
+    "repeat": 3,
+    "native": 0.0016501600002811756
+  },
+  {
+    "kind": "calendar",
+    "duration": 3600.0,
+    "repeat": 4,
+    "native": 0.0015920329988148296
+  },
+  {
+    "kind": "calendar",
+    "duration": 1000000000.0,
+    "repeat": 0,
+    "native": 0.0022322549993987195
+  },
+  {
+    "kind": "calendar",
+    "duration": 1000000000.0,
+    "repeat": 1,
+    "native": 0.0023155409999162657
+  },
+  {
+    "kind": "calendar",
+    "duration": 1000000000.0,
+    "repeat": 2,
+    "native": 0.002162511000278755
+  },
+  {
+    "kind": "calendar",
+    "duration": 1000000000.0,
+    "repeat": 3,
+    "native": 0.002265736000481411
+  },
+  {
+    "kind": "calendar",
+    "duration": 1000000000.0,
+    "repeat": 4,
+    "native": 0.0021593660003418336
+  }
+]

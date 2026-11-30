@@ -15,7 +15,7 @@ packages = [
 
 [tool.poetry.dependencies]
 python = ">=3.11,<3.13"
-cimba = "0.10.0"
+cimba = { git = "https://github.com/FBarrca/cimba_python.git", rev = "c66a33a650eda606633cae522e69cbc1bb6d6245" }
 click = "^8.4.2"
 numpy = "^2.4.6"
 pandas = "^2.3.3"

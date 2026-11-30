@@ -5,6 +5,7 @@ import math
 from collections import namedtuple
 
 import cimba as cb
+from cimba.calendars import WorkingCalendar
 import numpy as np
 from numba import njit, types
 from numba.typed import Dict
@@ -54,11 +55,12 @@ class Distribution(cb.Model):
         return sample(self.kind, self.mean, self.variance, self.std, self.low, self.high)
 
 
-class Calendar(cb.Model):
+class Calendar(WorkingCalendar):
     # Non-overlapping shifts in seconds from Monday midnight.
     begin: cb.Array[float]
     end: cb.Array[float]
     probability: cb.Array[float]
+    deterministic: bool = False
 
     @cb.function
     def shift(self, when: float) -> int:
@@ -74,6 +76,8 @@ class Calendar(cb.Model):
 
     @cb.function
     def work(self, when: float, duration: float) -> float:
+        if self.deterministic:
+            return self.add_work(when, duration)
         week = math.floor(when / WEEK) * WEEK
         i = self.shift(when)
         while True:
@@ -149,6 +153,8 @@ class Simulation(cb.Model):
     warnings: cb.Dataset
     routing_warnings: cb.Dataset
     compact: bool = False
+    capture_mode: int = 0
+    include_timers: bool = False
     paths: cb.Dataset
     case_starts: cb.Dataset
 
@@ -311,18 +317,7 @@ class Simulation(cb.Model):
                     if kind == 4:
                         self.attributes.record(second)
                 worked = duration if member == len(members) - 1 or node.batch_kind != 2 else 0.0
-                for value in (
-                    float(case),
-                    float(index),
-                    float(resource),
-                    reached,
-                    start,
-                    end,
-                    duration,
-                    float(batch_id),
-                    worked,
-                ):
-                    self.rows.record(value)
+                record_event(self, case, index, resource, reached, start, end, duration, batch_id, worked)
                 last_completion = max(last_completion, end)
                 row += 1
                 serial = advance(
@@ -645,10 +640,19 @@ class ControlFlowSimulation(Simulation):
                 available[resource] = max(available[resource], end)
                 allocation += 1
                 order[resource] = allocation
-            for value in (float(case), float(index), float(resource), reached, start, end, duration, -1.0, duration):
-                self.rows.record(value)
+            record_event(self, case, index, resource, reached, start, end, duration, -1, duration)
             last_completion = max(last_completion, end)
             serial = advance(self, trial, case, index, end, serial, unconditional_flows, enqueue_flow_task)
         record_counts(self, trial)
         if last_completion > cb.now():
             cb.hold(last_completion - cb.now())
+
+
+@njit
+def record_event(model, case, node, resource, enabled, start, end, duration, batch, worked):
+    if model.capture_mode == 1:
+        if resource >= 0 or model.include_timers:
+            model.rows.record_many((enabled, start, end))
+    else:
+        model.rows.record_many((float(case), float(node), float(resource), enabled,
+                                start, end, duration, float(batch), worked))

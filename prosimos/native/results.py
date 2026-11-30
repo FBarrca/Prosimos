@@ -27,12 +27,12 @@ def file_report(env, fixed):
     )
 
 
-def run(env, fixed):
+def run(env, fixed, *, seed=None):
     setup = env.sim_setup
     compact = file_report(env, fixed)
     model = build(setup, fixed, compact=compact)
     model.compact = compact
-    result = cb.Experiment(model, seed=random.getrandbits(63)).run(workers=1)
+    result = cb.Experiment(model, seed=random.getrandbits(63) if seed is None else seed).run(workers=1)
     if result.failed.any():
         raise RuntimeError(f"Cimba simulation failed: {result.failure_reasons[0, 0]}")
     view = result[model]

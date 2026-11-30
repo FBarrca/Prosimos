@@ -59,6 +59,11 @@ def calendar(spec):
         raise ValueError(f"Calendar {spec.calendar_id} has no available shifts")
     begin, end, prob = zip(*sorted(shifts))
     result.begin, result.end, result.probability = map(cb.Array, (begin, end, prob))
+    result.deterministic = all(p == 1.0 for p in prob)
+    cumulative = [0.0]
+    for a, b in zip(begin, end):
+        cumulative.append(cumulative[-1] + b - a)
+    result.cumulative = cb.Array(cumulative)
     return result
 
 

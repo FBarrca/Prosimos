@@ -1,0 +1,80 @@
+{
+  "python": "3.12.14",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "fixture": "LoanApp_sequential_9-5.bpmn",
+  "seed": 43,
+  "measurements": [
+    {
+      "mode": "legacy_csv",
+      "cases": 1000,
+      "repeat": 0,
+      "total": 6.011127091000162
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 1000,
+      "repeat": 1,
+      "total": 0.03125912599898584
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 1000,
+      "repeat": 2,
+      "total": 0.037746927999251056
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 1000,
+      "repeat": 3,
+      "total": 0.05512235499918461
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 1000,
+      "repeat": 4,
+      "total": 0.032327142000212916
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 1000,
+      "repeat": 5,
+      "total": 0.03076819899979455
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 10000,
+      "repeat": 0,
+      "total": 0.1393639699999767
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 10000,
+      "repeat": 1,
+      "total": 0.3462486030002765
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 10000,
+      "repeat": 2,
+      "total": 0.1361259629993583
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 10000,
+      "repeat": 3,
+      "total": 0.1463739680002618
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 10000,
+      "repeat": 4,
+      "total": 0.14797597500000848
+    },
+    {
+      "mode": "legacy_csv",
+      "cases": 10000,
+      "repeat": 5,
+      "total": 0.13200830400091945
+    }
+  ]
+}

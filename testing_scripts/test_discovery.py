@@ -14,10 +14,16 @@ def assets_path(request) -> Path:
     else:
         entry_path = Path('testing_scripts/assets')
 
+    # Callers edit scenarios in place; keep later tests independent.
+    originals = {path: path.read_bytes() for path in entry_path.glob("*.json")}
+
     def teardown():
         output_path = entry_path / 'purchasing_example.json'
         if output_path.exists():
             os.remove(output_path)
+        for path, content in originals.items():
+            if not path.exists() or path.read_bytes() != content:
+                path.write_bytes(content)
     request.addfinalizer(teardown)
 
     return entry_path
